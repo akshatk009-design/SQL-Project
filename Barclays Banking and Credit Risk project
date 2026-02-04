@@ -92,3 +92,19 @@ SELECT c.CustomerID, c.EmploymentStatus
 FROM customers c
 LEFT JOIN credit_cards cc ON c.CustomerID = cc.CustomerID
 WHERE cc.CustomerID IS NULL;
+
+/*Customers who defaulted credit card payments bifurcated by credit score */
+
+SELECT
+CASE
+WHEN c.CreditScore < 600 THEN 'Low Credit Score (<600)'
+WHEN c.CreditScore BETWEEN 600 AND 699 THEN 'Medium Credit Score (600–699)'
+ELSE 'High Credit Score (700+)'
+END AS credit_score_band,
+COUNT(DISTINCT c.CustomerID) AS defaulted_customers
+FROM customers c
+JOIN credit_cards cc
+ON c.CustomerID = cc.CustomerID
+WHERE cc.HasDefaulted = 1
+GROUP BY credit_score_band
+ORDER BY defaulted_customers DESC;
