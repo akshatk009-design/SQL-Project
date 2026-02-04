@@ -1,0 +1,94 @@
+/*Customer & Risk*/
+
+/*Customers who defaulted credit card payments*/
+
+SELECT c.CustomerID, c.Age, c.Gender, c.Income, c.CreditScore, c.EmploymentStatus, 'YES' AS HasDefaulted
+FROM customers c
+JOIN credit_cards cc ON c.CustomerID = cc.CustomerID
+WHERE cc.HasDefaulted = 1;
+
+/*Number of Customers who defaulted credit card payments bifurcated by employment status*/
+
+SELECT c.EmploymentStatus, COUNT(c.CustomerID)
+FROM customers c
+JOIN credit_cards cc ON c.CustomerID = cc.CustomerID
+WHERE cc.HasDefaulted = 1
+GROUP BY c.EmploymentStatus;
+
+/*Number of Customers who defaulted credit card payments bifurcated by age*/
+
+SELECT
+CASE
+WHEN c.Age BETWEEN 0 AND 9 THEN '0–9'
+WHEN c.Age BETWEEN 10 AND 19 THEN '10–19'
+WHEN c.Age BETWEEN 20 AND 29 THEN '20–29'
+WHEN c.Age BETWEEN 30 AND 39 THEN '30–39'
+WHEN c.Age BETWEEN 40 AND 49 THEN '40–49'
+WHEN c.Age BETWEEN 50 AND 59 THEN '50–59'
+ELSE '60+'
+END AS AgeGroup,
+COUNT(DISTINCT c.CustomerID) AS DefaultedCustomers
+FROM customers c
+JOIN credit_cards cc
+ON c.CustomerID = cc.CustomerID
+WHERE cc.HasDefaulted = 1
+GROUP BY AgeGroup
+ORDER BY AgeGroup;
+
+/*Customers & loans*/
+
+/*Loan Amount by status as a percentage of total loan amount*/
+
+SELECT LoanStatus, SUM(LoanAmount) AS total_amount, 
+ROUND(SUM(LoanAmount) * 100 / 
+(SELECT SUM(LoanAmount) FROM loans), 2)
+AS percentage
+FROM loans
+GROUP BY LoanStatus;
+
+/*Customers with loan amount more than average loan amount*/
+
+SELECT c.CustomerID,
+c.Age,
+c.Gender,
+c.Income,
+c.CreditScore,
+c.EmploymentStatus,
+l.LoanAmount
+FROM customers c
+JOIN loans l
+ON c.CustomerID = l.CustomerID
+WHERE l.LoanAmount > (SELECT AVG(LoanAmount) FROM loans);
+
+/*Customers & transactions*/
+
+/*Top 3 merchant categories per customer by TOTAL amount*/
+
+SELECT CustomerID, MerchantCategory, total_amount
+FROM (SELECT CustomerID, MerchantCategory, SUM(Amount) as total_amount,
+ROW_NUMBER() OVER (PARTITION BY CustomerID ORDER BY SUM(Amount) DESC) AS rn 
+FROM transactions GROUP BY CustomerID, MerchantCategory) t
+WHERE rn <=3;
+
+/*Customers whose fraud rate is higher than the overall average fraud rate*/
+
+SELECT CustomerID, COUNT(*) FROM transactions WHERE IsFraud = 1 GROUP BY CustomerID HAVING COUNT(*) >
+(SELECT AVG(total_fraud_count) FROM
+(SELECT CustomerID, COUNT(*) AS total_fraud_count
+FROM transactions
+WHERE IsFraud = 1
+GROUP BY CustomerID) t);
+
+/*Customers who have both credit card and loan defaults*/
+
+SELECT DISTINCT CustomerID
+FROM customers
+WHERE CustomerID IN (SELECT CustomerID FROM credit_cards WHERE HasDefaulted = 1) AND
+CustomerID IN (SELECT CustomerID FROM loans WHERE LoanStatus = 'Defaul');
+
+/*Customers who do not have credit card*/
+
+SELECT c.CustomerID, c.EmploymentStatus
+FROM customers c
+LEFT JOIN credit_cards cc ON c.CustomerID = cc.CustomerID
+WHERE cc.CustomerID IS NULL;
