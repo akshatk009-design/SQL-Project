@@ -1,0 +1,1 @@
+Problem Statement- Retail banks manage large volumes of customer, credit card, loan, and transaction data, but identifying credit risk, loan exposure, and fraud patterns from this data is critical to minimizing losses and improving decision-making.
